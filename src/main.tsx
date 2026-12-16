@@ -60,6 +60,7 @@ function WebcamDemo() {
   const [message, setMessage] = useState('Camera is off. Start the demo when you’re ready.');
   const [count, setCount] = useState(0);
   const [fps, setFps] = useState(0);
+  const [latencyMs, setLatencyMs] = useState(0);
   const [sourceMode, setSourceMode] = useState<'camera' | 'file'>('camera');
   const [testVideoName, setTestVideoName] = useState('');
 
@@ -83,7 +84,7 @@ function WebcamDemo() {
     if (overlayRef.current) overlayRef.current.getContext('2d')?.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
     classifierRef.current?.delete(); classifierRef.current = null;
     priorDetectionsRef.current = [];
-    setCount(0); setFps(0); setStatus('idle'); setMessage('Camera is off. Start the demo when you’re ready.');
+    setCount(0); setFps(0); setLatencyMs(0); setStatus('idle'); setMessage('Camera is off. Start the demo when you’re ready.');
   };
 
   const startCamera = async () => {
@@ -140,6 +141,7 @@ function WebcamDemo() {
         if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; processCanvas.width = video.videoWidth; processCanvas.height = video.videoHeight; }
         if (runningRef.current && time - lastScan > 140 && classifierRef.current) {
           lastScan = time;
+          const processingStartedAt = performance.now();
           const ctx = processCanvas.getContext('2d', { willReadFrequently: true });
           if (ctx) {
             ctx.drawImage(video, 0, 0, processCanvas.width, processCanvas.height);
@@ -177,6 +179,7 @@ function WebcamDemo() {
                 });
               }
               setCount(boxes.length); scanCount++;
+              setLatencyMs(Math.round((performance.now() - processingStartedAt) * 10) / 10);
               if (time - fpsStart >= 1000) { setFps(Math.round(scanCount * 1000 / (time - fpsStart))); scanCount = 0; fpsStart = time; }
             } catch { /* keep the camera running; transient frame issues should not crash the demo */ }
             finally { src?.delete(); gray?.delete(); equalized?.delete(); faces?.delete(); }
@@ -197,7 +200,7 @@ function WebcamDemo() {
       <canvas ref={overlayRef} className={`detection-overlay ${status === 'active' ? 'video-visible' : ''}`} />
       <canvas ref={processRef} className="process-canvas" />
       {status !== 'active' && <div className="camera-placeholder"><div className="placeholder-grid" /><div className="camera-glyph"><Icon name="camera" /></div><span className="mono">{status === 'loading' ? 'PREPARING CAMERA' : 'CAMERA PREVIEW'}</span><p>{status === 'loading' ? 'Please allow camera access in your browser.' : 'Your live feed appears here after you start.'}</p></div>}
-      {status === 'active' && <div className="camera-corner-label mono">LIVE · {fps} FPS</div>}
+      {status === 'active' && <div className="camera-corner-label mono"><span>FPS <strong>{fps}</strong></span><i /> <span>PROCESS <strong>{latencyMs.toFixed(1)} ms</strong></span></div>}
       {status === 'active' && <div className="face-counter"><span className="counter-dot" />{count} {count === 1 ? 'FACE' : 'FACES'} DETECTED</div>}
     </div>
     <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop detection</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : sourceMode === 'file' ? 'Test video' : 'Start camera'}<Arrow /></button>}</div>

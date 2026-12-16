@@ -32,3 +32,7 @@ The webcam demo also accepts a user-selected local video file. A hidden source v
 
 ## Detection overlays
 Canvas overlays draw high-contrast corner brackets and a per-face label. Each label's percentage estimates temporal stability by matching the current rectangle to the prior frame using intersection-over-union; it rises as the location remains consistent and resets when a detection first appears or jumps. The UI identifies this as a stability estimate, not a calibrated probability or native classifier confidence.
+
+
+## Performance metrics
+The active video overlay reports the measured detection scan rate in FPS and the elapsed browser-side time per processed frame in milliseconds. The latency timer covers frame copy, grayscale/equalization, Haar detection, and rectangle score matching; it does not represent end-to-end camera capture latency or display/presentation delay.

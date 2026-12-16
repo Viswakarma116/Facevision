@@ -6,3 +6,6 @@ Visitors can start the webcam explicitly or select a local video file to test de
 
 
 For each detection, draw a visible bounding box and face label with a score. The displayed score is explicitly described as a temporal-stability estimate, not a calibrated probability or the Haar classifier's native confidence.
+
+
+During active detection, the video overlay shows frames processed per second (FPS) and per-frame browser-side processing latency in milliseconds.
