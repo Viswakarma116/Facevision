@@ -28,3 +28,7 @@ A polished beginner-friendly project landing page for a real-time face-detection
 
 ## Test-video source
 The webcam demo also accepts a user-selected local video file. A hidden source video element plays the local object URL and supplies a MediaStream through `captureStream()` (or Firefox's `mozCaptureStream()`), which feeds the same visible preview and OpenCV detection loop as webcam input. Object URLs and media tracks are released when stopping or unmounting. No uploaded video is transmitted to a server.
+
+
+## Detection overlays
+Canvas overlays draw high-contrast corner brackets and a per-face label. Each label's percentage estimates temporal stability by matching the current rectangle to the prior frame using intersection-over-union; it rises as the location remains consistent and resets when a detection first appears or jumps. The UI identifies this as a stability estimate, not a calibrated probability or native classifier confidence.

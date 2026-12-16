@@ -54,6 +54,7 @@ function WebcamDemo() {
   const streamRef = useRef<MediaStream | null>(null);
   const fileUrlRef = useRef<string | null>(null);
   const runningRef = useRef(false);
+  const priorDetectionsRef = useRef<Array<{ box: CvRect; score: number }>>([]);
   const classifierRef = useRef<{ detectMultiScale: CvApi['CascadeClassifier'] extends new () => infer I ? I extends {detectMultiScale: infer F} ? F : never : never; delete: () => void } | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'active' | 'error'>('idle');
   const [message, setMessage] = useState('Camera is off. Start the demo when you’re ready.');
@@ -81,6 +82,7 @@ function WebcamDemo() {
     if (fileVideoRef.current) fileVideoRef.current.pause();
     if (overlayRef.current) overlayRef.current.getContext('2d')?.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
     classifierRef.current?.delete(); classifierRef.current = null;
+    priorDetectionsRef.current = [];
     setCount(0); setFps(0); setStatus('idle'); setMessage('Camera is off. Start the demo when you’re ready.');
   };
 
@@ -148,10 +150,31 @@ function WebcamDemo() {
               faces = new cv.RectVector();
               classifierRef.current.detectMultiScale(equalized, faces, 1.1, 5, 0, new cv.Size(40, 40));
               const boxes: CvRect[] = Array.from({ length: faces.size() }, (_, i) => faces!.get(i));
+              const scoredBoxes = boxes.map(box => {
+                let bestMatch: { box: CvRect; score: number } | undefined; let bestIou = 0;
+                priorDetectionsRef.current.forEach(previous => {
+                  const left = Math.max(box.x, previous.box.x); const top = Math.max(box.y, previous.box.y);
+                  const right = Math.min(box.x + box.width, previous.box.x + previous.box.width); const bottom = Math.min(box.y + box.height, previous.box.y + previous.box.height);
+                  const intersection = Math.max(0, right - left) * Math.max(0, bottom - top);
+                  const union = box.width * box.height + previous.box.width * previous.box.height - intersection;
+                  const iou = union ? intersection / union : 0;
+                  if (iou > bestIou) { bestIou = iou; bestMatch = previous; }
+                });
+                const score = bestMatch && bestIou > 0.35 ? Math.min(97, bestMatch.score + 5) : 62;
+                return { box, score };
+              });
+              priorDetectionsRef.current = scoredBoxes;
               const overlay = canvas.getContext('2d');
               if (overlay) {
                 overlay.clearRect(0, 0, canvas.width, canvas.height); overlay.lineWidth = Math.max(2, canvas.width / 320); overlay.strokeStyle = '#b7ff63';
-                boxes.forEach(box => { overlay.strokeRect(box.x, box.y, box.width, box.height); const s = Math.max(10, canvas.width / 45); overlay.lineWidth = Math.max(3, canvas.width / 240); [[box.x,box.y,1,1],[box.x+box.width,box.y,-1,1],[box.x,box.y+box.height,1,-1],[box.x+box.width,box.y+box.height,-1,-1]].forEach(([x,y,dx,dy]) => { overlay.beginPath(); overlay.moveTo(x as number, (y as number) + (dy as number) * s); overlay.lineTo(x as number, y as number); overlay.lineTo((x as number) + (dx as number) * s, y as number); overlay.stroke(); }); });
+                scoredBoxes.forEach(({ box, score }, index) => {
+                  overlay.strokeRect(box.x, box.y, box.width, box.height);
+                  const s = Math.max(10, canvas.width / 45); overlay.lineWidth = Math.max(3, canvas.width / 240);
+                  [[box.x,box.y,1,1],[box.x+box.width,box.y,-1,1],[box.x,box.y+box.height,1,-1],[box.x+box.width,box.y+box.height,-1,-1]].forEach(([x,y,dx,dy]) => { overlay.beginPath(); overlay.moveTo(x as number, (y as number) + (dy as number) * s); overlay.lineTo(x as number, y as number); overlay.lineTo((x as number) + (dx as number) * s, y as number); overlay.stroke(); });
+                  const fontSize = Math.max(11, Math.round(canvas.width / 58)); const label = `FACE ${String(index + 1).padStart(2, '0')}  ·  ${score}% STABLE`; overlay.font = `600 ${fontSize}px Inter, sans-serif`;
+                  const labelWidth = overlay.measureText(label).width + 16; const labelHeight = fontSize + 12; const labelX = Math.min(Math.max(0, box.x), canvas.width - labelWidth); const labelY = Math.max(0, box.y - labelHeight - 5);
+                  overlay.fillStyle = 'rgba(8, 15, 24, 0.88)'; overlay.fillRect(labelX, labelY, labelWidth, labelHeight); overlay.fillStyle = '#b7ff63'; overlay.fillText(label, labelX + 8, labelY + fontSize + 2);
+                });
               }
               setCount(boxes.length); scanCount++;
               if (time - fpsStart >= 1000) { setFps(Math.round(scanCount * 1000 / (time - fpsStart))); scanCount = 0; fpsStart = time; }
@@ -179,7 +202,7 @@ function WebcamDemo() {
     </div>
     <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop detection</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : sourceMode === 'file' ? 'Test video' : 'Start camera'}<Arrow /></button>}</div>
     <div className="video-test-tools"><label className="file-picker">{testVideoName ? 'Change test video' : 'Use a test video'}<input type="file" accept="video/*" onChange={chooseTestVideo} disabled={status === 'loading' || status === 'active'} /></label><span>{testVideoName || 'No camera in the sandbox? Select a local clip with a visible face.'}</span>{testVideoName && status !== 'active' && <button className="source-reset" onClick={() => { setTestVideoName(''); setSourceMode('camera'); setMessage('Camera is off. Start the demo when you’re ready.'); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); fileUrlRef.current = null; }}>Use camera</button>}</div>
-    <p className="privacy-note"><Icon name="shield" />Camera and uploaded video stay on this device. Frames are processed in your browser and never uploaded.</p>
+    <p className="privacy-note"><Icon name="shield" />Camera and uploaded video stay on this device. Frames are processed in your browser and never uploaded.</p><p className="score-note mono">BOX SCORE = TEMPORAL STABILITY ESTIMATE · NOT A CALIBRATED PROBABILITY</p>
   </div>;
 }
 
