@@ -24,3 +24,7 @@ A polished beginner-friendly project landing page for a real-time face-detection
 - Canvas overlays visualize detected rectangles over the video. The user can stop the stream at any time.
 - The app serves the `/` route and a source-authored `public/manus-routes.json` manifest.
 - No backend, database, login, or persistent camera data.
+
+
+## Test-video source
+The webcam demo also accepts a user-selected local video file. A hidden source video element plays the local object URL and supplies a MediaStream through `captureStream()` (or Firefox's `mozCaptureStream()`), which feeds the same visible preview and OpenCV detection loop as webcam input. Object URLs and media tracks are released when stopping or unmounting. No uploaded video is transmitted to a server.

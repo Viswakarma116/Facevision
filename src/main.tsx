@@ -48,31 +48,60 @@ function Icon({ name }: { name: 'camera' | 'eye' | 'shield' | 'terminal' }) {
 
 function WebcamDemo() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileVideoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const processRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const fileUrlRef = useRef<string | null>(null);
   const runningRef = useRef(false);
   const classifierRef = useRef<{ detectMultiScale: CvApi['CascadeClassifier'] extends new () => infer I ? I extends {detectMultiScale: infer F} ? F : never : never; delete: () => void } | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'active' | 'error'>('idle');
   const [message, setMessage] = useState('Camera is off. Start the demo when you’re ready.');
   const [count, setCount] = useState(0);
   const [fps, setFps] = useState(0);
+  const [sourceMode, setSourceMode] = useState<'camera' | 'file'>('camera');
+  const [testVideoName, setTestVideoName] = useState('');
+
+  const chooseTestVideo = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current);
+    fileUrlRef.current = URL.createObjectURL(file);
+    if (fileVideoRef.current) fileVideoRef.current.src = fileUrlRef.current;
+    setTestVideoName(file.name);
+    setSourceMode('file');
+    setMessage(`Ready to test ${file.name}. Start detection when you’re ready.`);
+  };
 
   const stopCamera = () => {
     runningRef.current = false;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    if (fileVideoRef.current) fileVideoRef.current.pause();
     if (overlayRef.current) overlayRef.current.getContext('2d')?.clearRect(0, 0, overlayRef.current.width, overlayRef.current.height);
     classifierRef.current?.delete(); classifierRef.current = null;
     setCount(0); setFps(0); setStatus('idle'); setMessage('Camera is off. Start the demo when you’re ready.');
   };
 
   const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) { setStatus('error'); setMessage('Camera access needs a modern browser and a secure connection (HTTPS or localhost).'); return; }
-    setStatus('loading'); setMessage('Waiting for camera permission…');
+    if (sourceMode === 'camera' && !navigator.mediaDevices?.getUserMedia) { setStatus('error'); setMessage('Camera access needs a modern browser and a secure connection (HTTPS or localhost).'); return; }
+    if (sourceMode === 'file' && !testVideoName) { setStatus('error'); setMessage('Choose a video file first, then start the test.'); return; }
+    setStatus('loading'); setMessage(sourceMode === 'file' ? 'Preparing your test video…' : 'Waiting for camera permission…');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      let stream: MediaStream;
+      if (sourceMode === 'file') {
+        const sourceVideo = fileVideoRef.current;
+        if (!sourceVideo) throw new Error('The test video could not be opened. Choose the file again and retry.');
+        sourceVideo.loop = true; sourceVideo.muted = true; sourceVideo.playsInline = true;
+        await sourceVideo.play();
+        const captureVideo = sourceVideo as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+        const capture = captureVideo.captureStream ?? captureVideo.mozCaptureStream;
+        if (!capture) throw new Error('This browser cannot stream video files into the demo. Try a recent version of Chrome, Edge, or Firefox.');
+        stream = capture.call(sourceVideo);
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      }
       streamRef.current = stream;
       const video = videoRef.current;
       if (!video) throw new Error('The video preview could not be opened. Please try again.');
@@ -89,13 +118,13 @@ function WebcamDemo() {
       if (!classifier.load('haarcascade_frontalface_default.xml')) { classifier.delete(); throw new Error('The face-detection model could not be initialized. Please refresh and try again.'); }
       classifierRef.current = classifier;
       runningRef.current = true;
-      setStatus('active'); setMessage('Live detection is running in your browser.');
+      setStatus('active'); setMessage(sourceMode === 'file' ? 'Test video detection is running locally in your browser.' : 'Live detection is running in your browser.');
     } catch (error) {
       streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
       if (videoRef.current) videoRef.current.srcObject = null;
       setStatus('error');
       const err = error as Error;
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') setMessage('Camera permission was blocked. Allow camera access in your browser settings, then try again.');
+      if (sourceMode === 'camera' && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) setMessage('Camera permission was blocked. Allow camera access in your browser settings, then try again.');
       else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') setMessage('No camera was found. Connect a camera and try again.');
       else setMessage(err.message || 'Something went wrong while starting the demo. Please try again.');
     }
@@ -134,21 +163,23 @@ function WebcamDemo() {
       animation = requestAnimationFrame(draw);
     };
     animation = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(animation); runningRef.current = false; streamRef.current?.getTracks().forEach(track => track.stop()); classifierRef.current?.delete(); };
+    return () => { cancelAnimationFrame(animation); runningRef.current = false; streamRef.current?.getTracks().forEach(track => track.stop()); classifierRef.current?.delete(); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); };
   }, []);
 
   return <div className="demo-shell">
-    <div className="demo-topbar"><div className="demo-top-left"><span className={`live-dot ${status === 'active' ? 'is-live' : ''}`} /><span>{status === 'active' ? 'CAMERA ACTIVE' : status === 'loading' ? 'INITIALIZING' : 'LIVE DEMO'}</span></div><span className="mono muted">CLIENT-SIDE · NO UPLOADS</span></div>
+    <div className="demo-topbar"><div className="demo-top-left"><span className={`live-dot ${status === 'active' ? 'is-live' : ''}`} /><span>{status === 'active' ? (sourceMode === 'file' ? 'TEST VIDEO ACTIVE' : 'CAMERA ACTIVE') : status === 'loading' ? 'INITIALIZING' : 'LIVE DEMO'}</span></div><span className="mono muted">CLIENT-SIDE · NO UPLOADS</span></div>
     <div className="camera-stage">
       <video ref={videoRef} className={status === 'active' ? 'video-visible' : 'video-hidden'} playsInline muted />
+      <video ref={fileVideoRef} className="source-video" playsInline muted />
       <canvas ref={overlayRef} className={`detection-overlay ${status === 'active' ? 'video-visible' : ''}`} />
       <canvas ref={processRef} className="process-canvas" />
       {status !== 'active' && <div className="camera-placeholder"><div className="placeholder-grid" /><div className="camera-glyph"><Icon name="camera" /></div><span className="mono">{status === 'loading' ? 'PREPARING CAMERA' : 'CAMERA PREVIEW'}</span><p>{status === 'loading' ? 'Please allow camera access in your browser.' : 'Your live feed appears here after you start.'}</p></div>}
       {status === 'active' && <div className="camera-corner-label mono">LIVE · {fps} FPS</div>}
       {status === 'active' && <div className="face-counter"><span className="counter-dot" />{count} {count === 1 ? 'FACE' : 'FACES'} DETECTED</div>}
     </div>
-    <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop camera</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : 'Start camera'}<Arrow /></button>}</div>
-    <p className="privacy-note"><Icon name="shield" />Your camera stays on this device. Frames are processed in your browser and are never uploaded.</p>
+    <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop detection</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : sourceMode === 'file' ? 'Test video' : 'Start camera'}<Arrow /></button>}</div>
+    <div className="video-test-tools"><label className="file-picker">{testVideoName ? 'Change test video' : 'Use a test video'}<input type="file" accept="video/*" onChange={chooseTestVideo} disabled={status === 'loading' || status === 'active'} /></label><span>{testVideoName || 'No camera in the sandbox? Select a local clip with a visible face.'}</span>{testVideoName && status !== 'active' && <button className="source-reset" onClick={() => { setTestVideoName(''); setSourceMode('camera'); setMessage('Camera is off. Start the demo when you’re ready.'); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); fileUrlRef.current = null; }}>Use camera</button>}</div>
+    <p className="privacy-note"><Icon name="shield" />Camera and uploaded video stay on this device. Frames are processed in your browser and never uploaded.</p>
   </div>;
 }
 
