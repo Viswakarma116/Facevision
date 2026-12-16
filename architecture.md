@@ -1,0 +1,26 @@
+# FaceVision architecture and design
+
+## Approved direction
+A polished beginner-friendly project landing page for a real-time face-detection demo. The visitor explicitly starts camera access; camera frames are processed in the browser, never uploaded by the site.
+
+## Design
+- **Design movement:** Contemporary editorial technology, combining a calm studio-like canvas with instrument-panel details.
+- **Core principles:** Make computer vision approachable; keep camera control explicit; show what is happening in real time; explain rather than mystify.
+- **Color philosophy:** Ink-navy backgrounds suggest a focused workspace; luminous mint marks active detection and primary actions; warm paper white keeps explanations readable.
+- **Layout paradigm:** Asymmetric editorial hero with a dominant headline and a floating instrumented camera panel, followed by a horizontal process narrative and practical project guide.
+- **Signature elements:** Fine coordinate-grid texture, mint detection brackets, and small uppercase telemetry labels.
+- **Interaction philosophy:** The user initiates camera access; start/stop are always clear; camera errors are explained in plain language; detection status and count remain visible.
+- **Animation:** Restrained entrance fade/slide, gently drifting grid glow, and subtle detection-frame pulse; respect reduced-motion preferences.
+- **Typography system:** Space Grotesk for expressive headlines; Inter for interface and body copy; compact monospaced telemetry labels.
+- **Brand essence:** A clear, hands-on introduction to computer vision for curious beginners. Personality: precise, welcoming, inventive.
+- **Brand voice:** Practical, curious, and plain-spoken. Examples: “A camera feed, a few lines of code, and a face detector at work.” “Your video stays in this tab.”
+- **Wordmark & logo:** Custom reticle mark made from four cropped corner brackets around a small mint center point, paired with a geometric FaceVision wordmark.
+- **Signature brand color:** Electric mint.
+
+## Architecture
+- Vite + React + TypeScript, using browser APIs only.
+- Camera video is obtained with `navigator.mediaDevices.getUserMedia` after a button click.
+- OpenCV.js and its Haar cascade XML are loaded by the browser for client-side face detection; no frame is sent to a server.
+- Canvas overlays visualize detected rectangles over the video. The user can stop the stream at any time.
+- The app serves the `/` route and a source-authored `public/manus-routes.json` manifest.
+- No backend, database, login, or persistent camera data.
