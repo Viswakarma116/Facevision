@@ -9,3 +9,6 @@ For each detection, draw a visible bounding box and face label with a score. The
 
 
 During active detection, the video overlay shows frames processed per second (FPS) and per-frame browser-side processing latency in milliseconds.
+
+
+Visitors can download the current in-browser session log as JSON or CSV. Each processed frame records a timestamp, source type, FPS, processing latency, face count, and detected face rectangles with temporal-stability scores. Downloads are generated locally; the log is bounded to the most recent 10,000 processed frames and can be cleared by the visitor.

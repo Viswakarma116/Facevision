@@ -46,6 +46,14 @@ function Icon({ name }: { name: 'camera' | 'eye' | 'shield' | 'terminal' }) {
   return <svg {...common}><path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></svg>;
 }
 
+type DetectionLogFrame = {
+  timestamp: string;
+  source: 'camera' | 'file';
+  fps: number;
+  latencyMs: number;
+  faces: Array<{ x: number; y: number; width: number; height: number; stabilityScore: number }>;
+};
+
 function WebcamDemo() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileVideoRef = useRef<HTMLVideoElement>(null);
@@ -55,12 +63,15 @@ function WebcamDemo() {
   const fileUrlRef = useRef<string | null>(null);
   const runningRef = useRef(false);
   const priorDetectionsRef = useRef<Array<{ box: CvRect; score: number }>>([]);
+  const logFramesRef = useRef<DetectionLogFrame[]>([]);
+  const activeSourceRef = useRef<'camera' | 'file'>('camera');
   const classifierRef = useRef<{ detectMultiScale: CvApi['CascadeClassifier'] extends new () => infer I ? I extends {detectMultiScale: infer F} ? F : never : never; delete: () => void } | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'active' | 'error'>('idle');
   const [message, setMessage] = useState('Camera is off. Start the demo when you’re ready.');
   const [count, setCount] = useState(0);
   const [fps, setFps] = useState(0);
   const [latencyMs, setLatencyMs] = useState(0);
+  const [logFrameCount, setLogFrameCount] = useState(0);
   const [sourceMode, setSourceMode] = useState<'camera' | 'file'>('camera');
   const [testVideoName, setTestVideoName] = useState('');
 
@@ -90,6 +101,7 @@ function WebcamDemo() {
   const startCamera = async () => {
     if (sourceMode === 'camera' && !navigator.mediaDevices?.getUserMedia) { setStatus('error'); setMessage('Camera access needs a modern browser and a secure connection (HTTPS or localhost).'); return; }
     if (sourceMode === 'file' && !testVideoName) { setStatus('error'); setMessage('Choose a video file first, then start the test.'); return; }
+    activeSourceRef.current = sourceMode;
     setStatus('loading'); setMessage(sourceMode === 'file' ? 'Preparing your test video…' : 'Waiting for camera permission…');
     try {
       let stream: MediaStream;
@@ -133,8 +145,27 @@ function WebcamDemo() {
     }
   };
 
+  const downloadLog = (format: 'json' | 'csv') => {
+    const frames = logFramesRef.current;
+    if (!frames.length) return;
+    let content: string; let mime: string;
+    if (format === 'json') {
+      content = JSON.stringify({ app: 'FaceVision', exportedAt: new Date().toISOString(), scoreMeaning: 'Temporal box stability estimate; not a calibrated probability.', frames }, null, 2);
+      mime = 'application/json';
+    } else {
+      const columns = ['timestamp', 'source', 'fps', 'processing_latency_ms', 'face_count', 'face_index', 'x', 'y', 'width', 'height', 'stability_score_percent'];
+      const escape = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
+      const rows = frames.flatMap(frame => frame.faces.length ? frame.faces.map((face, index) => [frame.timestamp, frame.source, frame.fps, frame.latencyMs, frame.faces.length, index + 1, face.x, face.y, face.width, face.height, face.stabilityScore]) : [[frame.timestamp, frame.source, frame.fps, frame.latencyMs, 0, '', '', '', '', '', '']]);
+      content = [columns, ...rows].map(row => row.map(escape).join(',')).join('\r\n');
+      mime = 'text/csv;charset=utf-8';
+    }
+    const blobUrl = URL.createObjectURL(new Blob([content], { type: mime }));
+    const link = document.createElement('a'); link.href = blobUrl; link.download = `facevision-session-${new Date().toISOString().replaceAll(':', '-')}.${format}`;
+    document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  };
+
   useEffect(() => {
-    let animation = 0; let lastScan = 0; let scanCount = 0; let fpsStart = performance.now();
+    let animation = 0; let lastScan = 0; let scanCount = 0; let fpsStart = performance.now(); let currentFps = 0;
     const draw = (time: number) => {
       const video = videoRef.current; const canvas = overlayRef.current; const processCanvas = processRef.current;
       if (video && canvas && processCanvas && video.videoWidth && video.videoHeight) {
@@ -179,8 +210,12 @@ function WebcamDemo() {
                 });
               }
               setCount(boxes.length); scanCount++;
-              setLatencyMs(Math.round((performance.now() - processingStartedAt) * 10) / 10);
-              if (time - fpsStart >= 1000) { setFps(Math.round(scanCount * 1000 / (time - fpsStart))); scanCount = 0; fpsStart = time; }
+              const measuredLatency = Math.round((performance.now() - processingStartedAt) * 10) / 10;
+              setLatencyMs(measuredLatency);
+              if (time - fpsStart >= 1000) { currentFps = Math.round(scanCount * 1000 / (time - fpsStart)); setFps(currentFps); scanCount = 0; fpsStart = time; }
+              logFramesRef.current.push({ timestamp: new Date().toISOString(), source: activeSourceRef.current, fps: currentFps, latencyMs: measuredLatency, faces: scoredBoxes.map(({ box, score }) => ({ x: box.x, y: box.y, width: box.width, height: box.height, stabilityScore: score })) });
+              if (logFramesRef.current.length > 10000) logFramesRef.current.shift();
+              setLogFrameCount(logFramesRef.current.length);
             } catch { /* keep the camera running; transient frame issues should not crash the demo */ }
             finally { src?.delete(); gray?.delete(); equalized?.delete(); faces?.delete(); }
           }
@@ -206,6 +241,7 @@ function WebcamDemo() {
     <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop detection</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : sourceMode === 'file' ? 'Test video' : 'Start camera'}<Arrow /></button>}</div>
     <div className="video-test-tools"><label className="file-picker">{testVideoName ? 'Change test video' : 'Use a test video'}<input type="file" accept="video/*" onChange={chooseTestVideo} disabled={status === 'loading' || status === 'active'} /></label><span>{testVideoName || 'No camera in the sandbox? Select a local clip with a visible face.'}</span>{testVideoName && status !== 'active' && <button className="source-reset" onClick={() => { setTestVideoName(''); setSourceMode('camera'); setMessage('Camera is off. Start the demo when you’re ready.'); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); fileUrlRef.current = null; }}>Use camera</button>}</div>
     <p className="privacy-note"><Icon name="shield" />Camera and uploaded video stay on this device. Frames are processed in your browser and never uploaded.</p><p className="score-note mono">BOX SCORE = TEMPORAL STABILITY ESTIMATE · NOT A CALIBRATED PROBABILITY</p>
+    <div className="export-bar"><span className="mono export-caption">SESSION LOG · {logFrameCount} FRAMES · UP TO 10,000 RETAINED</span><div className="export-actions"><button className="export-button" onClick={() => downloadLog('json')} disabled={!logFrameCount}>Download JSON</button><button className="export-button" onClick={() => downloadLog('csv')} disabled={!logFrameCount}>Download CSV</button><button className="export-clear" onClick={() => { logFramesRef.current = []; setLogFrameCount(0); }} disabled={!logFrameCount}>Clear</button></div></div>
   </div>;
 }
 

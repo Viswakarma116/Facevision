@@ -36,3 +36,7 @@ Canvas overlays draw high-contrast corner brackets and a per-face label. Each la
 
 ## Performance metrics
 The active video overlay reports the measured detection scan rate in FPS and the elapsed browser-side time per processed frame in milliseconds. The latency timer covers frame copy, grayscale/equalization, Haar detection, and rectangle score matching; it does not represent end-to-end camera capture latency or display/presentation delay.
+
+
+## Session log export
+Each successfully processed frame is retained in memory with an ISO timestamp, source kind, current measured FPS, processing latency, face count, and each face rectangle with its stability estimate. The client can export JSON (with score-interpretation metadata) or flattened CSV (one row per face, including zero-face frames). The log is capped at 10,000 frames, offers a clear action, and is generated/downloaded entirely in the browser without server persistence.
