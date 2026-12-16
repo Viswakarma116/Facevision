@@ -12,3 +12,6 @@ During active detection, the video overlay shows frames processed per second (FP
 
 
 Visitors can download the current in-browser session log as JSON or CSV. Each processed frame records a timestamp, source type, FPS, processing latency, face count, and detected face rectangles with temporal-stability scores. Downloads are generated locally; the log is bounded to the most recent 10,000 processed frames and can be cleared by the visitor.
+
+
+The demo includes a bundled, credited sample face video that can be selected with one click to run the same detector without a camera or local upload, enabling frame-log and export testing.

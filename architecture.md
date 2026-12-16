@@ -40,3 +40,7 @@ The active video overlay reports the measured detection scan rate in FPS and the
 
 ## Session log export
 Each successfully processed frame is retained in memory with an ISO timestamp, source kind, current measured FPS, processing latency, face count, and each face rectangle with its stability estimate. The client can export JSON (with score-interpretation metadata) or flattened CSV (one row per face, including zero-face frames). The log is capped at 10,000 frames, offers a clear action, and is generated/downloaded entirely in the browser without server persistence.
+
+
+## Bundled sample clip
+A 10-second, silent 640 × 360 H.264 face-detection clip is included at `public/sample-face.mp4`, based on Intel IoT DevKit's sample-videos repository under CC BY 4.0. A source and license link is shown in the UI and full attribution/modification details are in `SAMPLE-VIDEO-ATTRIBUTION.md`. The user can select it with one click; the browser plays it in the hidden source video element, captures a local MediaStream, and runs the existing client-side detection and logging pipeline.

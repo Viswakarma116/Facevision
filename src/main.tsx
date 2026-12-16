@@ -86,6 +86,15 @@ function WebcamDemo() {
     setMessage(`Ready to test ${file.name}. Start detection when you’re ready.`);
   };
 
+  const loadSampleVideo = () => {
+    if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current);
+    fileUrlRef.current = null;
+    if (fileVideoRef.current) fileVideoRef.current.src = '/sample-face.mp4';
+    setTestVideoName('FaceVision sample clip');
+    setSourceMode('file');
+    setMessage('Built-in sample clip ready. Start detection to populate session logs.');
+  };
+
   const stopCamera = () => {
     runningRef.current = false;
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -239,7 +248,7 @@ function WebcamDemo() {
       {status === 'active' && <div className="face-counter"><span className="counter-dot" />{count} {count === 1 ? 'FACE' : 'FACES'} DETECTED</div>}
     </div>
     <div className="demo-controls"><div className="demo-message" role="status"><span className={`status-pip ${status}`} />{message}</div>{status === 'active' ? <button className="button button-stop" onClick={stopCamera}>Stop detection</button> : <button className="button button-mint" onClick={startCamera} disabled={status === 'loading'}><Icon name="camera" />{status === 'loading' ? 'Starting…' : sourceMode === 'file' ? 'Test video' : 'Start camera'}<Arrow /></button>}</div>
-    <div className="video-test-tools"><label className="file-picker">{testVideoName ? 'Change test video' : 'Use a test video'}<input type="file" accept="video/*" onChange={chooseTestVideo} disabled={status === 'loading' || status === 'active'} /></label><span>{testVideoName || 'No camera in the sandbox? Select a local clip with a visible face.'}</span>{testVideoName && status !== 'active' && <button className="source-reset" onClick={() => { setTestVideoName(''); setSourceMode('camera'); setMessage('Camera is off. Start the demo when you’re ready.'); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); fileUrlRef.current = null; }}>Use camera</button>}</div>
+    <div className="video-test-tools"><button className="file-picker" onClick={loadSampleVideo} disabled={status === 'loading' || status === 'active'}>Load sample clip</button><label className="file-picker">{testVideoName ? 'Choose another file' : 'Upload video'}<input type="file" accept="video/*" onChange={chooseTestVideo} disabled={status === 'loading' || status === 'active'} /></label><span>{testVideoName || 'Use the bundled face clip or pick a local video.'}</span>{testVideoName && status !== 'active' && <button className="source-reset" onClick={() => { setTestVideoName(''); setSourceMode('camera'); setMessage('Camera is off. Start the demo when you’re ready.'); if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current); fileUrlRef.current = null; if (fileVideoRef.current) fileVideoRef.current.removeAttribute('src'); }}>Use camera</button>}<a className="sample-attribution" href="https://github.com/intel-iot-devkit/sample-videos/blob/master/head-pose-face-detection-female.mp4" target="_blank" rel="noreferrer">Sample clip: Intel IoT DevKit · CC BY 4.0</a></div>
     <p className="privacy-note"><Icon name="shield" />Camera and uploaded video stay on this device. Frames are processed in your browser and never uploaded.</p><p className="score-note mono">BOX SCORE = TEMPORAL STABILITY ESTIMATE · NOT A CALIBRATED PROBABILITY</p>
     <div className="export-bar"><span className="mono export-caption">SESSION LOG · {logFrameCount} FRAMES · UP TO 10,000 RETAINED</span><div className="export-actions"><button className="export-button" onClick={() => downloadLog('json')} disabled={!logFrameCount}>Download JSON</button><button className="export-button" onClick={() => downloadLog('csv')} disabled={!logFrameCount}>Download CSV</button><button className="export-clear" onClick={() => { logFramesRef.current = []; setLogFrameCount(0); }} disabled={!logFrameCount}>Clear</button></div></div>
   </div>;
