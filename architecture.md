@@ -48,3 +48,7 @@ A 10-second, silent 640 × 360 H.264 face-detection clip is included at `public/
 
 ## Self-hosted detection runtime
 OpenCV.js and `haarcascade_frontalface_default.xml` are bundled under `public/vendor/` and loaded from same-origin paths. This avoids the demo's earlier dependency on browser access to jsDelivr and GitHub raw URLs; the OpenCV loader retains a 45-second initialization timeout and reports a refresh suggestion if initialization still fails. The bundled upstream OpenCV assets include their Apache 2.0 license notice.
+
+
+## Creator identity
+FaceVision remains the product wordmark. A separate D. Rohith personal signature appears in the header and footer, built from an original DR monogram and warm amber accent distinct from the FaceVision mint reticle. On small screens the lockup condenses while retaining the name and monogram.

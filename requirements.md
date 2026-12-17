@@ -18,3 +18,6 @@ The demo includes a bundled, credited sample face video that can be selected wit
 
 
 The browser demo loads its OpenCV.js runtime and Haar Cascade model from same-origin bundled assets, so video testing does not require detector assets from third-party CDNs or GitHub at runtime.
+
+
+The site keeps FaceVision as its product brand and presents a distinct D. Rohith personal identity in the header and footer, using a separate DR monogram and accent treatment.
