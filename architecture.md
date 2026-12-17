@@ -44,3 +44,7 @@ Each successfully processed frame is retained in memory with an ISO timestamp, s
 
 ## Bundled sample clip
 A 10-second, silent 640 × 360 H.264 face-detection clip is included at `public/sample-face.mp4`, based on Intel IoT DevKit's sample-videos repository under CC BY 4.0. A source and license link is shown in the UI and full attribution/modification details are in `SAMPLE-VIDEO-ATTRIBUTION.md`. The user can select it with one click; the browser plays it in the hidden source video element, captures a local MediaStream, and runs the existing client-side detection and logging pipeline.
+
+
+## Self-hosted detection runtime
+OpenCV.js and `haarcascade_frontalface_default.xml` are bundled under `public/vendor/` and loaded from same-origin paths. This avoids the demo's earlier dependency on browser access to jsDelivr and GitHub raw URLs; the OpenCV loader retains a 45-second initialization timeout and reports a refresh suggestion if initialization still fails. The bundled upstream OpenCV assets include their Apache 2.0 license notice.

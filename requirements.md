@@ -15,3 +15,6 @@ Visitors can download the current in-browser session log as JSON or CSV. Each pr
 
 
 The demo includes a bundled, credited sample face video that can be selected with one click to run the same detector without a camera or local upload, enabling frame-log and export testing.
+
+
+The browser demo loads its OpenCV.js runtime and Haar Cascade model from same-origin bundled assets, so video testing does not require detector assets from third-party CDNs or GitHub at runtime.

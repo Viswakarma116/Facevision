@@ -14,20 +14,27 @@ type CvApi = {
   cvtColor: (src: CvMat, dst: CvMat, code: number) => void;
   equalizeHist: (src: CvMat, dst: CvMat) => void;
   FS_createDataFile: (parent: string, name: string, data: Uint8Array, canRead: boolean, canWrite: boolean, canOwn: boolean) => void;
+  onRuntimeInitialized?: () => void;
+  calledRun?: boolean;
 };
 declare global { interface Window { cv?: CvApi; Module?: { onRuntimeInitialized?: () => void } } }
 
-const cascadeUrl = 'https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml';
+const cascadeUrl = '/vendor/haarcascade_frontalface_default.xml';
 let cvPromise: Promise<CvApi> | null = null;
 function loadOpenCv(): Promise<CvApi> {
   if (window.cv?.CascadeClassifier) return Promise.resolve(window.cv);
   if (cvPromise) return cvPromise;
   cvPromise = new Promise<CvApi>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('OpenCV is taking too long to load. Check your connection and try again.')), 25000);
-    window.Module = { onRuntimeInitialized: () => { window.clearTimeout(timer); if (window.cv) resolve(window.cv); else reject(new Error('OpenCV loaded without its runtime.')); } };
+    const timer = window.setTimeout(() => reject(new Error('OpenCV is taking too long to initialize. Refresh the page and try again.')), 45000);
+    const initialized = () => { window.clearTimeout(timer); if (window.cv) resolve(window.cv); else reject(new Error('OpenCV loaded without its runtime.')); };
     const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js';
+    script.src = '/vendor/opencv.js';
     script.async = true;
+    script.onload = () => {
+      if (window.cv?.calledRun) initialized();
+      else if (window.cv) window.cv.onRuntimeInitialized = initialized;
+      else { window.clearTimeout(timer); reject(new Error('OpenCV script loaded without its runtime.')); }
+    };
     script.onerror = () => { window.clearTimeout(timer); reject(new Error('Could not load OpenCV. Check your internet connection and try again.')); };
     document.head.appendChild(script);
   });
