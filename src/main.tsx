@@ -19,7 +19,7 @@ type CvApi = {
 };
 declare global { interface Window { cv?: CvApi; Module?: { onRuntimeInitialized?: () => void } } }
 
-const cascadeUrl = '/vendor/haarcascade_frontalface_default.xml';
+const cascadeUrl = `${import.meta.env.BASE_URL}vendor/haarcascade_frontalface_default.xml`;
 let cvPromise: Promise<CvApi> | null = null;
 function loadOpenCv(): Promise<CvApi> {
   if (window.cv?.CascadeClassifier) return Promise.resolve(window.cv);
@@ -28,7 +28,7 @@ function loadOpenCv(): Promise<CvApi> {
     const timer = window.setTimeout(() => reject(new Error('OpenCV is taking too long to initialize. Refresh the page and try again.')), 45000);
     const initialized = () => { window.clearTimeout(timer); if (window.cv) resolve(window.cv); else reject(new Error('OpenCV loaded without its runtime.')); };
     const script = document.createElement('script');
-    script.src = '/vendor/opencv.js';
+    script.src = `${import.meta.env.BASE_URL}vendor/opencv.js`;
     script.async = true;
     script.onload = () => {
       if (window.cv?.calledRun) initialized();
@@ -99,7 +99,7 @@ function WebcamDemo() {
   const loadSampleVideo = () => {
     if (fileUrlRef.current) URL.revokeObjectURL(fileUrlRef.current);
     fileUrlRef.current = null;
-    if (fileVideoRef.current) fileVideoRef.current.src = '/sample-face.mp4';
+    if (fileVideoRef.current) fileVideoRef.current.src = `${import.meta.env.BASE_URL}sample-face.mp4`;
     setTestVideoName('FaceVision sample clip');
     setSourceMode('file');
     setMessage('Built-in sample clip ready. Start detection to populate session logs.');
